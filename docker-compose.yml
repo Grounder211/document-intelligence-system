@@ -1,0 +1,54 @@
+# Full stack: Postgres+pgvector, FastAPI backend, React frontend (nginx).  Credentials come from .env (git-ignored).
+#   cp .env.example .env   # then set POSTGRES_PASSWORD (and ANTHROPIC_API_KEY for non-invoice questions)
+#   docker compose up --build   ->  http://localhost:8080
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    container_name: docint-db
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-docint}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-docint}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-54329}:5432"   # bound to localhost only; the backend uses the internal network
+    volumes:
+      - docint_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-docint} -d ${POSTGRES_DB:-docint}"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    build: { context: ., dockerfile: backend/Dockerfile }
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      DOCINT_DATABASE_URL: postgresql://${POSTGRES_USER:-docint}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-docint}
+      DOCINT_ENV: ${DOCINT_ENV:-dev}
+      DOCINT_AUTH_MODE: ${DOCINT_AUTH_MODE:-dev_header}
+      DOCINT_JWT_SECRET: ${DOCINT_JWT_SECRET:-}
+      DOCINT_JWT_JWKS_URL: ${DOCINT_JWT_JWKS_URL:-}
+      DOCINT_JWT_ISSUER: ${DOCINT_JWT_ISSUER:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      DOCINT_LLM_PROVIDER: ${DOCINT_LLM_PROVIDER:-anthropic}
+    volumes:
+      - docint_uploads:/data
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    expose: ["8000"]          # not published to the host: reachable only through the frontend proxy
+    restart: unless-stopped
+
+  frontend:
+    build: { context: ., dockerfile: frontend/Dockerfile }
+    depends_on: [backend]
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8080}:8080"
+    restart: unless-stopped
+
+volumes:
+  docint_pgdata:
+  docint_uploads:

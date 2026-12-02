@@ -1,0 +1,12 @@
+**/node_modules
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.model_cache
+**/data
+**/dist
+.env
+**/.env
+*.sqlite3
+sample_docs
+real_invoices

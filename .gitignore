@@ -1,0 +1,8 @@
+*.sqlite3
+.env
+.model_cache/
+.pytest_cache/
+.venv/
+__pycache__/
+data/
+real_invoices/
